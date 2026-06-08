@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="pt">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Horario Alpha</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Alpha local</p>
+          <h1>Horario Alpha</h1>
+        </div>
+        <div class="topbar-actions">
+          <span id="save-status" class="save-status">Guardado localmente</span>
+          <button id="import-json" class="button secondary" type="button">
+            <span class="button-icon" aria-hidden="true">IN</span>
+            Importar
+          </button>
+          <button id="export-json" class="button secondary" type="button">
+            <span class="button-icon" aria-hidden="true">EX</span>
+            Exportar
+          </button>
+          <button id="print-page" class="button primary" type="button">
+            <span class="button-icon" aria-hidden="true">PDF</span>
+            Imprimir
+          </button>
+          <input id="json-file" class="visually-hidden" type="file" accept="application/json">
+        </div>
+      </header>
+
+      <nav class="tabs" aria-label="Seccoes da aplicacao">
+        <button class="tab-button is-active" type="button" data-tab="editor">Editor de tempos</button>
+        <button class="tab-button" type="button" data-tab="dados">Dados da escola</button>
+        <button class="tab-button" type="button" data-tab="turmas">Turmas</button>
+        <button class="tab-button" type="button" data-tab="aulas">Aulas a gerar</button>
+        <button class="tab-button" type="button" data-tab="horarios">Horarios</button>
+        <button class="tab-button" type="button" data-tab="validacao">Regras e validacao</button>
+        <button class="tab-button" type="button" data-tab="exportar">Exportar</button>
+      </nav>
+
+      <main>
+        <section id="tab-editor" class="tab-panel is-active" data-panel="editor">
+          <div class="editor-layout">
+            <aside class="side-panel" aria-label="Configuracao e blocos">
+              <section class="tool-section">
+                <div class="section-heading">
+                  <h2>Configuracao</h2>
+                  <button id="reset-demo" class="icon-button" type="button" title="Repor exemplo inicial" aria-label="Repor exemplo inicial">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2-4.9V4H5v7h7V9H8.8A5 5 0 1 1 7 12H5Z"/></svg>
+                  </button>
+                </div>
+                <div class="form-grid two-columns">
+                  <label>
+                    Inicio
+                    <input id="setting-start" type="time" step="300">
+                  </label>
+                  <label>
+                    Fim
+                    <input id="setting-end" type="time" step="300">
+                  </label>
+                  <label>
+                    Grelha
+                    <select id="setting-snap">
+                      <option value="5">5 min</option>
+                      <option value="10">10 min</option>
+                      <option value="15">15 min</option>
+                    </select>
+                  </label>
+                  <label>
+                    Zoom
+                    <input id="setting-zoom" type="range" min="7" max="16" step="1">
+                  </label>
+                </div>
+              </section>
+
+              <section class="tool-section">
+                <div class="section-heading">
+                  <h2>Blocos</h2>
+                </div>
+                <form id="block-form" class="stacked-form">
+                  <label>
+                    Nome
+                    <input id="block-name" type="text" placeholder="Aula, intervalo, almoco">
+                  </label>
+                  <div class="form-grid two-columns">
+                    <label>
+                      Duracao
+                      <input id="block-duration" type="number" min="5" max="240" step="5" value="50">
+                    </label>
+                    <label>
+                      Tipo
+                      <select id="block-kind">
+                        <option value="lesson">Aula</option>
+                        <option value="break">Intervalo</option>
+                        <option value="lunch">Almoco</option>
+                        <option value="other">Outro</option>
+                      </select>
+                    </label>
+                  </div>
+                  <button class="button secondary full-width" type="submit">
+                    <span class="button-icon" aria-hidden="true">+</span>
+                    Criar bloco
+                  </button>
+                </form>
+                <div id="block-palette" class="block-palette" aria-label="Blocos arrastaveis"></div>
+              </section>
+
+              <section class="tool-section">
+                <div class="section-heading">
+                  <h2>Selecionado</h2>
+                </div>
+                <div id="selection-empty" class="empty-selection">
+                  Seleciona um bloco no horario para editar detalhes, duplicar ou apagar.
+                </div>
+                <form id="selected-form" class="stacked-form is-hidden">
+                  <label>
+                    Nome
+                    <input id="selected-title" type="text">
+                  </label>
+                  <div class="form-grid two-columns">
+                    <label>
+                      Dia
+                      <select id="selected-day"></select>
+                    </label>
+                    <label>
+                      Inicio
+                      <input id="selected-start" type="time" step="300">
+                    </label>
+                    <label>
+                      Duracao
+                      <input id="selected-duration" type="number" min="5" max="240" step="5">
+                    </label>
+                    <label>
+                      Tipo
+                      <select id="selected-kind">
+                        <option value="lesson">Aula</option>
+                        <option value="break">Intervalo</option>
+                        <option value="lunch">Almoco</option>
+                        <option value="other">Outro</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div id="selected-warnings" class="warning-list compact"></div>
+                  <div class="button-row">
+                    <button id="duplicate-selected" class="button secondary" type="button">Duplicar</button>
+                    <button id="delete-selected" class="button danger" type="button">Apagar</button>
+                  </div>
+                </form>
+              </section>
+            </aside>
+
+            <section class="board-panel" aria-label="Editor visual do horario">
+              <div class="board-toolbar">
+                <div>
+                  <h2>Modelo semanal</h2>
+                  <p>Arrasta blocos para os dias. Cada linha equivale ao intervalo escolhido na grelha.</p>
+                </div>
+                <div class="toolbar-actions">
+                  <button id="copy-monday" class="button secondary" type="button">Copiar segunda para todos</button>
+                  <button id="clear-week" class="button danger subtle" type="button">Limpar semana</button>
+                </div>
+              </div>
+              <div id="schedule-scroll" class="schedule-scroll">
+                <div id="schedule-board" class="schedule-board"></div>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section id="tab-dados" class="tab-panel" data-panel="dados">
+          <div class="data-grid">
+            <section class="data-section entity-panel">
+              <div class="section-heading">
+                <h2>Professores</h2>
+                <button class="button primary compact-button" type="button" data-open-entity="teachers">Novo</button>
+              </div>
+              <input class="search-input" data-search="teachers" type="search" placeholder="Pesquisar professores">
+              <div id="teachers-list" class="entity-list scroll-list"></div>
+            </section>
+
+            <section class="data-section entity-panel">
+              <div class="section-heading">
+                <h2>Turmas</h2>
+                <button class="button primary compact-button" type="button" data-open-entity="classes">Nova</button>
+              </div>
+              <input class="search-input" data-search="classes" type="search" placeholder="Pesquisar turmas">
+              <div id="classes-list" class="entity-list scroll-list"></div>
+            </section>
+
+            <section class="data-section entity-panel">
+              <div class="section-heading">
+                <h2>Salas</h2>
+                <button class="button primary compact-button" type="button" data-open-entity="rooms">Nova</button>
+              </div>
+              <input class="search-input" data-search="rooms" type="search" placeholder="Pesquisar salas">
+              <div id="rooms-list" class="entity-list scroll-list"></div>
+            </section>
+
+            <section class="data-section entity-panel">
+              <div class="section-heading">
+                <h2>Disciplinas</h2>
+                <button class="button primary compact-button" type="button" data-open-entity="subjects">Nova</button>
+              </div>
+              <input class="search-input" data-search="subjects" type="search" placeholder="Pesquisar disciplinas">
+              <div id="subjects-list" class="entity-list scroll-list"></div>
+            </section>
+          </div>
+        </section>
+
+        <section id="tab-turmas" class="tab-panel" data-panel="turmas">
+          <div class="class-manager-layout">
+            <aside class="schedule-picker" aria-label="Lista de turmas">
+              <section class="tool-section">
+                <div class="section-heading">
+                  <h2>Turmas</h2>
+                  <button class="button primary compact-button" type="button" data-open-entity="classes">Nova</button>
+                </div>
+                <input id="class-manager-search" class="search-input" type="search" placeholder="Pesquisar turma">
+              </section>
+              <section class="tool-section picker-section">
+                <div id="class-manager-list" class="picker-list"></div>
+              </section>
+            </aside>
+
+            <section class="data-section class-detail-panel">
+              <div class="section-heading">
+                <div>
+                  <h2 id="class-detail-title">Seleciona uma turma</h2>
+                  <p id="class-detail-subtitle" class="muted-text">Escolhe uma turma para ver disciplinas, regras e horario.</p>
+                </div>
+                <div class="button-row">
+                  <button id="class-detail-edit" class="button secondary" type="button">Editar</button>
+                  <button id="class-detail-schedule" class="button primary" type="button">Horario</button>
+                </div>
+              </div>
+              <div id="class-detail-body" class="class-detail-body"></div>
+            </section>
+          </div>
+        </section>
+
+        <section id="tab-aulas" class="tab-panel" data-panel="aulas">
+          <div class="requests-layout">
+            <section class="data-section requests-panel">
+              <div class="section-heading">
+                <h2>Aulas a gerar</h2>
+                <span id="lesson-request-base" class="pill-label">Base 50 min</span>
+              </div>
+              <input id="lesson-request-search" class="search-input" type="search" placeholder="Pesquisar turma, disciplina, professor ou sala">
+              <div id="lesson-request-summary" class="summary-grid compact-summary"></div>
+              <div id="lesson-request-list" class="lesson-request-list"></div>
+            </section>
+          </div>
+        </section>
+
+        <section id="tab-horarios" class="tab-panel" data-panel="horarios">
+          <div class="viewer-layout">
+            <aside class="schedule-picker" aria-label="Lista de horarios">
+              <section class="tool-section">
+                <div class="section-heading">
+                  <h2>Horarios</h2>
+                </div>
+                <input id="schedule-search" class="search-input" type="search" placeholder="Pesquisar professor ou turma">
+              </section>
+
+              <section class="tool-section picker-section">
+                <div class="section-heading">
+                  <h2>Professores</h2>
+                </div>
+                <div id="schedule-teachers-list" class="picker-list"></div>
+              </section>
+
+              <section class="tool-section picker-section">
+                <div class="section-heading">
+                  <h2>Turmas</h2>
+                </div>
+                <div id="schedule-classes-list" class="picker-list"></div>
+              </section>
+            </aside>
+
+            <section class="board-panel" aria-label="Horario selecionado">
+              <div class="board-toolbar">
+                <div>
+                  <h2 id="schedule-viewer-title">Seleciona um horario</h2>
+                  <p id="schedule-viewer-subtitle">Escolhe um professor ou uma turma na lista.</p>
+                </div>
+              </div>
+              <div id="entity-schedule-scroll" class="schedule-scroll">
+                <div id="entity-schedule-board" class="schedule-board"></div>
+              </div>
+              <div id="schedule-viewer-empty" class="viewer-empty is-hidden">
+                Ainda nao existem aulas geradas para este horario.
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section id="tab-validacao" class="tab-panel" data-panel="validacao">
+          <div class="rules-layout">
+            <section class="data-section">
+              <div class="section-heading">
+                <h2>Gerador</h2>
+              </div>
+              <form class="generator-form">
+                <label>
+                  Furos dos professores
+                  <select id="teacher-gap-priority">
+                    <option value="high">Evitar ao maximo</option>
+                    <option value="medium">Equilibrado</option>
+                    <option value="low">Menos importante</option>
+                  </select>
+                </label>
+                <label>
+                  Maximo padrao
+                  <input id="default-teacher-max" type="number" min="1" max="40" value="22">
+                </label>
+                <label>
+                  Almoco inicio
+                  <input id="lunch-start" type="time" step="300" value="12:00">
+                </label>
+                <label>
+                  Almoco fim
+                  <input id="lunch-end" type="time" step="300" value="14:00">
+                </label>
+                <label>
+                  Fim de tarde livre
+                  <input id="free-afternoon-cutoff" type="time" step="300" value="13:10">
+                </label>
+                <label>
+                  Tardes livres padrao
+                  <input id="default-free-afternoons" type="number" min="0" max="5" value="2">
+                </label>
+              </form>
+            </section>
+
+            <section class="data-section">
+              <div class="section-heading">
+                <h2>Bloqueios</h2>
+              </div>
+              <form id="constraint-form" class="rules-form">
+                <select id="constraint-type">
+                  <option value="teachers">Professor</option>
+                  <option value="classes">Turma</option>
+                  <option value="rooms">Sala</option>
+                </select>
+                <select id="constraint-entity" required></select>
+                <select id="constraint-day"></select>
+                <input id="constraint-start" type="time" step="300" required>
+                <input id="constraint-end" type="time" step="300" required>
+                <button class="button primary" type="submit">Adicionar</button>
+              </form>
+              <div id="constraints-list" class="rule-list"></div>
+            </section>
+
+            <section class="data-section validation-section">
+              <div class="section-heading">
+                <h2>Diagnostico</h2>
+                <button id="run-validation" class="button secondary" type="button">Atualizar</button>
+              </div>
+              <div id="validation-summary" class="validation-summary"></div>
+            </section>
+          </div>
+        </section>
+
+        <section id="tab-exportar" class="tab-panel" data-panel="exportar">
+          <div class="export-layout">
+            <section class="data-section">
+              <div class="section-heading">
+                <h2>Saidas</h2>
+              </div>
+              <div class="export-actions">
+                <button id="export-csv" class="button primary" type="button">Exportar CSV para Excel</button>
+                <button id="export-json-copy" class="button secondary" type="button">Exportar ficheiro JSON</button>
+                <button id="print-page-copy" class="button secondary" type="button">Imprimir ou guardar PDF</button>
+              </div>
+              <p class="muted-text">O CSV abre no Excel. O PDF usa a janela de impressao do browser.</p>
+            </section>
+            <section class="data-section">
+              <div class="section-heading">
+                <h2>Resumo do projeto</h2>
+              </div>
+              <div id="project-summary" class="summary-grid"></div>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <dialog id="entity-dialog" class="modal">
+      <form id="entity-dialog-form" method="dialog">
+        <header class="modal-header">
+          <h2 id="entity-dialog-title">Editar</h2>
+          <button id="entity-dialog-close" class="icon-button" type="button" aria-label="Fechar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.4 5 5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4 6.4 5Z"/></svg>
+          </button>
+        </header>
+        <div id="entity-dialog-body" class="modal-body"></div>
+        <footer class="modal-footer">
+          <button id="entity-dialog-delete" class="button danger subtle" type="button">Apagar</button>
+          <div class="modal-actions">
+            <button id="entity-dialog-cancel" class="button secondary" type="button">Cancelar</button>
+            <button id="entity-dialog-save" class="button primary" type="submit">Guardar</button>
+          </div>
+        </footer>
+      </form>
+    </dialog>
+  </body>
+</html>
